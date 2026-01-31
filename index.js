@@ -50,11 +50,7 @@ client.on('voiceStateUpdate', async (oldState, newState) => {
     }
   }
 });
-
-client.login(process.env.TOKEN);  if (members.size === 0) return;
-
   let longest = 0;
-
   for (const [id, member] of members) {
     if (voiceTimes.has(id)) {
       const time = Date.now() - voiceTimes.get(id);
