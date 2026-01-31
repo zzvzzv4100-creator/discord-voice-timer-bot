@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits } = require('discord.js');
+import { Client, GatewayIntentBits } from 'discord.js';
 
 const client = new Client({
   intents: [
@@ -7,34 +7,51 @@ const client = new Client({
   ]
 });
 
-const voiceTimes = new Map(); // userId -> joinTime
+const timers = new Map(); // channelId -> startTime
 
-client.once('ready', () => {
+client.once('clientReady', () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
 });
 
 client.on('voiceStateUpdate', async (oldState, newState) => {
-  const userId = newState.id;
+  const channel = newState.channel;
 
-  // เข้า voice
-  if (!oldState.channel && newState.channel) {
-    voiceTimes.set(userId, Date.now());
+  // มีคนเข้า voice
+  if (!oldState.channel && channel) {
+    if (!timers.has(channel.id)) {
+      const start = Date.now();
+
+      const interval = setInterval(async () => {
+        const diff = Date.now() - start;
+        const min = Math.floor(diff / 60000).toString().padStart(2, '0');
+        const sec = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
+
+        try {
+          await channel.setName(`⏱ ${min}:${sec}`);
+        } catch (e) {
+          console.log('Rename error:', e.message);
+        }
+      }, 1000);
+
+      timers.set(channel.id, { start, interval });
+    }
   }
 
-  // ออก voice
-  if (oldState.channel && !newState.channel) {
-    voiceTimes.delete(userId);
-  }
+  // ทุกคนออกจากห้อง
+  if (oldState.channel && oldState.channel.members.size === 0) {
+    const data = timers.get(oldState.channel.id);
+    if (data) {
+      clearInterval(data.interval);
+      timers.delete(oldState.channel.id);
 
-  // อัปเดตชื่อห้อง
-  if (newState.channel) {
-    updateChannelName(newState.channel);
+      try {
+        await oldState.channel.setName('🎧 ห้องว่าง');
+      } catch (e) {}
+    }
   }
 });
 
-async function updateChannelName(channel) {
-  const members = channel.members;
-  if (members.size === 0) return;
+client.login(process.env.TOKEN);  if (members.size === 0) return;
 
   let longest = 0;
 
